@@ -2,8 +2,11 @@
 
 import { loadCompanies, parseCsv, rowsToCompanies } from "../js/load.js";
 import { normaliseName, splitName, normaliseCin } from "../js/normalise.js";
-import { searchCompanies } from "../js/search.js";
-import { formatDate, formatRupees } from "../js/render.js";
+import { createSearch, isExact } from "../js/search.js";
+import { correctWords, makeVocabulary, suggestNames } from "../js/spelling.js";
+import { applyFilters, listAll, waysToGetResults } from "../js/filter.js";
+import { formatDate, formatRupees, highlight } from "../js/render.js";
+import { readAddress, makeAddress } from "../js/address.js";
 
 const results = document.querySelector("#results");
 const summary = document.querySelector("#summary");
@@ -90,7 +93,7 @@ async function run() {
   check("Used to have the Harbourly name", companies.filter((c) => c.match.oldName?.full === harbourly).map((c) => c.cin),
     ["U16488TG1997PTC100685", "U80635KL2019PTC169733"]);
 
-  const search = (text) => searchCompanies(companies, text);
+  const search = createSearch(companies);
   const cins = (text) => search(text).results.map((r) => r.company.cin);
   const names = (text) => search(text).results.map((r) => r.company.name);
   const quillonCin = "U91543WB1991PTC100411";
@@ -128,11 +131,71 @@ async function run() {
   for (let i = "manthan logistics".length; i <= full.length; i++) stages.push(cins(full.slice(0, i)).length);
   check("All 7 stay visible while typing pvt ltd", stages, Array(stages.length).fill(7));
 
+  section("Spelling mistakes");
+  const countOf = (text) => names(text).reduce((counts, name) => ({ ...counts, [name]: (counts[name] ?? 0) + 1 }), {});
+  check("manthan logistcs", cins("manthan logistcs"), cins("manthan logistics"));
+  check("kaveria trading", countOf("kaveria trading"),
+    { "Kaveriya Trading Private Limited": 5, "Kaveriya Trading India Private Limited": 1 });
+  check("bluepek software", countOf("bluepek software"),
+    { "Bluepeak Software Private Limited": 2, "Bluepeak Software India Private Limited": 2 });
+  check("Did you mean", search("manthan logistcs").didYouMean, "Manthan Logistics");
+  check("No Did you mean when spelt correctly", search("manthan logistics").didYouMean, null);
+  check("No Did you mean for an unfinished word", search("manthan logis").didYouMean, null);
+  check("Swapped letters: manthan lgoistics", cins("manthan lgoistics").length, 7);
+  check("Split word: blue peak software", cins("blue peak software").length, 4);
+  check("Mistake in the ending: girnar infra privte limted", names("girnar infra privte limted")[0], "Girnar Infra Private Limited");
+  check("Mistake in a former name: everlin foods", cins("everlin foods"), [quillonCin]);
+  check("Current names come before former names: harbourly electrcals", search("harbourly electrcals").results.map((r) => r.matchedOldName),
+    [false, false, false, false, true, true, true]);
+  check("India and Infra are not mixed up", names("girnar infra").every((name) => name.startsWith("Girnar Infra")), true);
+
+  // Make every possible one-letter mistake in every word, and see if it is put right.
+  const vocabulary = makeVocabulary(companies);
+  let tried = 0;
+  const wrong = [];
+  for (const word of vocabulary) {
+    for (let i = 0; i < word.length; i++) {
+      const typos = [word.slice(0, i) + word.slice(i + 1), word.slice(0, i) + "x" + word.slice(i + 1), word.slice(0, i) + "x" + word.slice(i)];
+      if (i > 0) typos.push(word.slice(0, i - 1) + word[i] + word[i - 1] + word.slice(i + 1));
+      for (const typo of typos.filter((t) => t.length >= 4)) {
+        tried++;
+        const [fixed] = correctWords([typo], vocabulary);
+        if (!word.startsWith(fixed)) wrong.push(`${typo} became ${fixed}, not ${word}`);
+      }
+    }
+  }
+  check(`One-letter mistakes put right (${tried} tried)`, wrong, []);
+
+  section("Exact and similar");
+  const exactCount = (text) => search(text).results.filter(isExact).length;
+  check("Harbourly Electricals Private Limited: 3 exact of 7", [exactCount("Harbourly Electricals Private Limited"), cins("Harbourly Electricals Private Limited").length], [3, 7]);
+  check("Manthan Logistics Private Limited: 5 exact of 7", [exactCount("Manthan Logistics Private Limited"), cins("Manthan Logistics Private Limited").length], [5, 7]);
+
+  section("Filters");
+  const manthan = search("manthan logistics").results;
+  check("manthan logistics in Telangana", applyFilters(manthan, { state: "Telangana", status: "" }).length, 2);
+  check("manthan logistics, Amalgamated", applyFilters(manthan, { state: "", status: "Amalgamated" }).length, 3);
+  const delhi = { state: "Delhi", status: "" };
+  check("manthan logistics in Delhi", applyFilters(manthan, delhi).length, 0);
+  check("Hint to remove the filter", waysToGetResults(manthan, delhi),
+    [{ label: "Remove State: Delhi", filters: { state: "", status: "" }, count: 7 }]);
+  check("Nothing typed, Kerala, Strike Off", applyFilters(listAll(companies), { state: "Kerala", status: "Strike Off" }).length, 6);
+  const shared = { text: "manthan & co", state: "West Bengal", status: "Strike Off" };
+  check("The page address keeps the search", readAddress(makeAddress(shared)), shared);
+
+  section("Highlight");
+  const marked = (name, words) => [...highlight(name, words).querySelectorAll("mark")].map((mark) => mark.textContent);
+  check("Neighbouring words share one highlight", marked("Manthan Logistics Private Limited", ["manthan", "logistics"]), ["Manthan Logistics"]);
+  check("Unfinished word", marked("Manthan Logistics Limited", ["manthan", "logi"]), ["Manthan Logi"]);
+  check("Pvt Ltd in a former name", marked("Everline Foods Pvt Ltd", ["foods", "private", "limited"]), ["Foods Pvt Ltd"]);
+
   section("Odd input");
   check("Empty", search("").status, "empty");
   check("Only spaces", search("    ").status, "empty");
-  check("Only symbols", search("%%%###"), { status: "done", results: [] });
+  check("Only symbols", cins("%%%###"), []);
   check("Nonsense", cins("qwertyuiop"), []);
+  check("Nonsense gets no name suggestions", suggestNames(companies, "qwertyuiop"), []);
+  check("Extra word gets a suggestion", suggestNames(companies, "manthan logistics xyz")[0], "Manthan Logistics");
   check("300 characters", cins("a".repeat(300)), []);
   check("Only private limited", search("private limited").status, "too-general");
 

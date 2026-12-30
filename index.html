@@ -4,34 +4,55 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FileSure: The Company Register</title>
+  <meta name="description" content="Look up any company by current name, former name or CIN, even if you're not sure of the spelling.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,600;1,400&family=Source+Serif+4:opsz,wght@8..60,400&display=swap">
   <link rel="stylesheet" href="css/style.css">
   <script type="module" src="js/app.js"></script>
 </head>
 <body>
-  <h1>FileSure company search</h1>
+  <header class="site-header">
+    <div class="page">
+      <span class="logo">FileSure</span>
+      <span class="tagline">The Company Register</span>
+    </div>
+  </header>
 
-  <form id="search-form" role="search">
-    <label for="search-input">Company name, former name or CIN</label>
-    <input id="search-input" type="search" autocomplete="off" spellcheck="false">
-    <button type="submit">Search</button>
-  </form>
+  <main class="page">
+    <div class="hero">
+      <h1>Look up any company, <br>even if you're not sure of the spelling.</h1>
+      <p>Search <span id="company-count">600</span> companies by current name, former name or CIN. <br>Filter by state and status to narrow it down.</p>
+    </div>
 
-  <p id="message" role="status">Loading companies…</p>
+    <form id="search-form" class="search-bar" role="search">
+      <input id="search-input" type="search" aria-label="Company name, former name or CIN"
+        autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+      <div class="filter">
+        <select id="state-filter" aria-label="State" autocomplete="off"><option value="">All states</option></select>
+      </div>
+      <div class="filter">
+        <select id="status-filter" aria-label="Status" autocomplete="off"><option value="">Any status</option></select>
+      </div>
+      <button type="submit">Search</button>
+    </form>
 
-  <div class="table-scroll">
-    <table id="results" hidden>
-      <thead>
-        <tr>
-          <th>Company</th>
-          <th>CIN</th>
-          <th>State</th>
-          <th>Incorporated</th>
-          <th>Paid-up</th>
-          <th>Status</th>
+    <div id="message"><p class="summary">Loading companies…</p></div>
+    <p id="announcement" class="screen-reader-only" role="status"></p>
+
+    <table id="results" role="table" aria-label="Companies" hidden>
+      <thead role="rowgroup">
+        <tr role="row">
+          <th role="columnheader" class="name">Company</th>
+          <th role="columnheader" class="cin">CIN</th>
+          <th role="columnheader" class="state">State</th>
+          <th role="columnheader" class="date">Incorporated</th>
+          <th role="columnheader" class="money">Paid-up</th>
+          <th role="columnheader" class="status">Status</th>
         </tr>
       </thead>
-      <tbody></tbody>
+      <tbody role="rowgroup"></tbody>
     </table>
-  </div>
+  </main>
 </body>
 </html>

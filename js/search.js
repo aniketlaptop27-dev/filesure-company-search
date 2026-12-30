@@ -1,7 +1,7 @@
 // search.js: finds the companies that match what was typed, best match first.
-// No typo tolerance yet.
 
 import { splitName, normaliseCin } from "./normalise.js";
+import { makeVocabulary, correctWords, titleCase } from "./spelling.js";
 
 // Lower number = higher in the list.
 export const TIER = {
@@ -11,30 +11,60 @@ export const TIER = {
   EXACT_OLD_NAME: 4,
   NAME_STARTS: 5,
   NAME_CONTAINS: 6,
-  OLD_NAME_CONTAINS: 7,
+  CLOSE_NAME: 7, // only after correcting a spelling mistake
+  OLD_NAME_CONTAINS: 8,
 };
 
+const EXACT_TIERS = [TIER.EXACT_CIN, TIER.EXACT_NAME, TIER.EXACT_OLD_NAME];
+const OLD_NAME_TIERS = [TIER.EXACT_OLD_NAME, TIER.OLD_NAME_CONTAINS];
 const MIN_CIN_LENGTH = 3;
 
-// Returns { status, results }.
-// status: "empty", "too-short" (1-2 characters of a CIN),
-//         "too-general" (only words like "private limited"), or "done".
-// results: a list of { company, tier }.
-export function searchCompanies(companies, text) {
-  const words = splitName(text);
-  if (text.trim() === "") return { status: "empty", results: [] };
+export const isExact = ({ tier }) => EXACT_TIERS.includes(tier);
 
-  if (looksLikeCin(text)) {
-    const typed = normaliseCin(text);
-    if (typed.length < MIN_CIN_LENGTH) return { status: "too-short", results: [] };
-    return rank(companies, (company) => cinTier(company, typed), words);
-  }
+// Prepares the word list once, then returns the search function:
+//   const search = createSearch(companies);
+//   search("manthan logistcs") -> { status, results, words, didYouMean }
+//
+// status: "empty", "too-short" (1-2 characters of a CIN), "too-general" (only words
+//         like "private limited"), "cin" (searched by CIN) or "name" (searched by name)
+// results: a list of { company, tier, matchedOldName }
+// words: the words that matched, for highlighting
+// didYouMean: the corrected name, or null if nothing needed correcting
+export function createSearch(companies) {
+  const vocabulary = makeVocabulary(companies);
 
-  if (words.full === "") return { status: "done", results: [] }; // only symbols
-  if (words.core.length === 0) return { status: "too-general", results: [] };
+  return function search(text) {
+    const answer = (status, extra) => ({ status, results: [], words: [], didYouMean: null, ...extra });
 
-  const query = { ...words, core: dropUnfinishedLegalWord(words.core) };
-  return rank(companies, (company) => nameTier(company, query), query);
+    if (text.trim() === "") return answer("empty");
+
+    if (looksLikeCin(text)) {
+      const typed = normaliseCin(text);
+      if (typed.length < MIN_CIN_LENGTH) return answer("too-short");
+      return answer("cin", { results: rank(companies, (company) => cinTier(company, typed)) });
+    }
+
+    const { query, misspelt } = prepareQuery(text, vocabulary);
+    if (query.full === "") return answer("name"); // only symbols
+    if (query.core.length === 0) return answer("too-general");
+
+    return answer("name", {
+      results: rank(companies, (company) => nameTier(company, query), query, misspelt),
+      words: [...query.core, ...query.legal],
+      didYouMean: misspelt ? titleCase(query.core.join(" ")) : null,
+    });
+  };
+}
+
+// Cleans up the typed text and corrects its spelling.
+function prepareQuery(text, vocabulary) {
+  const typed = splitName(text);
+  if (typed.full === "") return { query: typed, misspelt: false };
+
+  const query = splitName(correctWords(typed.full.split(" "), vocabulary).join(" "));
+  // A slip in "private limited" is fixed quietly. Only a slip in the main name counts.
+  const misspelt = query.core.some((word) => !typed.core.includes(word));
+  return { query: { ...query, core: dropUnfinishedLegalWord(query.core) }, misspelt };
 }
 
 // A CIN has digits, and never more than 3 letters in a row (like "PTC").
@@ -90,26 +120,33 @@ function withoutEnding(full) {
   return full.replace(/( private)?( limited)?$/, "");
 }
 
-// Best tier first, then the closest legal ending, then the oldest company.
-function rank(companies, getTier, query) {
+// Best tier first, then the better match within that tier, then the closest legal
+// ending, then the oldest company.
+function rank(companies, getTier, query = null, misspelt = false) {
   const results = [];
   for (const company of companies) {
-    const tier = getTier(company);
-    if (tier !== null) results.push({ company, tier });
+    const matchTier = getTier(company);
+    if (matchTier === null) continue;
+
+    const matchedOldName = OLD_NAME_TIERS.includes(matchTier);
+    let tier = matchTier;
+    if (misspelt) tier = matchedOldName ? TIER.OLD_NAME_CONTAINS : TIER.CLOSE_NAME;
+
+    const distance = query ? endingDistance(company, matchedOldName, query) : 0;
+    results.push({ company, tier, matchTier, distance, matchedOldName });
   }
-  results.sort((a, b) =>
+  return results.sort((a, b) =>
     a.tier - b.tier ||
-    endingDistance(a, query) - endingDistance(b, query) ||
+    a.matchTier - b.matchTier ||
+    a.distance - b.distance ||
     a.company.incorporated.localeCompare(b.company.incorporated)
   );
-  return { status: "done", results };
 }
 
 // 0 = the ending matches what was typed. An "India" mismatch matters more than a
 // "Private" one. With no ending typed, assume Private Limited, the most common kind.
-function endingDistance({ company, tier }, query) {
-  const matchedOldName = tier === TIER.EXACT_OLD_NAME || tier === TIER.OLD_NAME_CONTAINS;
-  const { legal } = matchedOldName ? company.match.oldName : company.match.name;
+function endingDistance({ match }, matchedOldName, query) {
+  const { legal } = matchedOldName ? match.oldName : match.name;
   const wantsPrivate = hasEnding(query) ? query.legal.includes("private") : true;
   const indiaDiffers = legal.includes("india") !== query.legal.includes("india");
   const privateDiffers = legal.includes("private") !== wantsPrivate;

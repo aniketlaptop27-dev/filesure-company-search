@@ -1,47 +1,79 @@
-// render.js: draws the message line and the results table.
-// Always uses textContent, so nothing typed in the box can run as code.
+// render.js: draws the results table.
+// Always uses textContent, never innerHTML, so nothing typed in the box can run as code.
+
+import { normaliseName } from "./normalise.js";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-export function renderResults({ status, results }, text, { message, table, body }) {
-  message.textContent = messageFor(status, results.length, text);
+export function renderTable(table, results, words) {
   table.hidden = results.length === 0;
-  body.replaceChildren(...results.map(({ company }) => makeRow(company)));
+  table.tBodies[0].replaceChildren(...results.map((result) => makeRow(result, words)));
 }
 
-function messageFor(status, count, text) {
-  if (status === "empty") {
-    return "Try a name (Manthan Logistics), a former name (Everline Foods) or the end of a CIN (100411).";
-  }
-  if (status === "too-short") return "Type at least 3 characters of the CIN.";
-  if (status === "too-general") return "Almost every company has those words. Add a more distinctive part of the name.";
-  if (count === 0) return `No company matches “${text.trim()}”. Check the spelling, or search by CIN.`;
-  return count === 1 ? "1 company found" : `${count} companies found`;
-}
-
-function makeRow(company) {
+function makeRow({ company, matchedOldName }, words) {
   const row = document.createElement("tr");
-  const nameCell = makeCell(company.name);
+  row.setAttribute("role", "row"); // the phone layout would otherwise hide the table from screen readers
+  row.tabIndex = -1; // lets the results count jump to a row
+
+  // Highlight the name that matched: the current one or the former one, not both.
+  const name = document.createElement("span");
+  name.append(highlight(company.name, matchedOldName ? [] : words));
+  const nameParts = [name];
   if (company.oldName) {
-    const former = document.createElement("small");
-    former.textContent = `formerly ${company.oldName}`;
-    nameCell.append(former);
+    const former = document.createElement("i");
+    former.append("formerly ", highlight(company.oldName, matchedOldName ? words : []));
+    nameParts.push(former);
   }
+
+  const badge = document.createElement("span");
+  badge.className = `badge ${company.status.toLowerCase().replaceAll(" ", "-")}`;
+  badge.textContent = company.status;
+
   row.append(
-    nameCell,
-    makeCell(company.cin),
-    makeCell(company.state),
-    makeCell(formatDate(company.incorporated)),
-    makeCell(formatRupees(company.paidUp)),
-    makeCell(company.status),
+    makeCell("name", ...nameParts),
+    makeCell("cin", company.cin),
+    makeCell("state", company.state),
+    makeCell("date", formatDate(company.incorporated)),
+    makeCell("money", formatRupees(company.paidUp)),
+    makeCell("status", badge),
   );
   return row;
 }
 
-function makeCell(text) {
+function makeCell(className, ...content) {
   const cell = document.createElement("td");
-  cell.textContent = text;
+  cell.setAttribute("role", "cell");
+  cell.className = className;
+  cell.append(...content);
   return cell;
+}
+
+// Wraps the matched part of a name in <mark>. Neighbouring matched words share one mark.
+export function highlight(name, words) {
+  const ranges = [];
+  for (const { 0: shown, index } of name.matchAll(/[a-z0-9]+/gi)) {
+    const clean = normaliseName(shown); // "Pvt" -> "private"
+    const lengths = words.filter((word) => clean.startsWith(word)).map((word) => word.length);
+    if (lengths.length === 0) continue;
+
+    const longest = Math.max(...lengths);
+    const end = index + (longest === clean.length ? shown.length : Math.min(longest, shown.length));
+    const previous = ranges.at(-1);
+    const isNextWord = previous && !/[a-z0-9]/i.test(name.slice(previous.end, index));
+    if (isNextWord) previous.end = end;
+    else ranges.push({ start: index, end });
+  }
+
+  const fragment = document.createDocumentFragment();
+  let position = 0;
+  for (const { start, end } of ranges) {
+    const mark = document.createElement("mark");
+    mark.textContent = name.slice(start, end);
+    fragment.append(name.slice(position, start), mark);
+    position = end;
+  }
+  fragment.append(name.slice(position));
+  return fragment;
 }
 
 // "1994-04-25" -> "25 Apr 1994"
