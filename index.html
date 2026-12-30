@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FileSure: The Company Register</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <h1>FileSure company search</h1>
+
+  <form id="search-form" role="search">
+    <label for="search-input">Company name, former name or CIN</label>
+    <input id="search-input" type="search" autocomplete="off" spellcheck="false">
+    <button type="submit">Search</button>
+  </form>
+
+  <p id="message" role="status">Loading companies…</p>
+
+  <div class="table-scroll">
+    <table id="results" hidden>
+      <thead>
+        <tr>
+          <th>Company</th>
+          <th>CIN</th>
+          <th>State</th>
+          <th>Incorporated</th>
+          <th>Paid-up</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</body>
+</html>

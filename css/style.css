@@ -1,0 +1,10 @@
+/* Plain layout for the first working version. The full design comes later. */
+body { margin: 0 auto; max-width: 1200px; padding: 24px 16px; font: 16px/1.5 system-ui, sans-serif; }
+label { display: block; margin-bottom: 4px; }
+input, button { font: inherit; padding: 8px 12px; }
+input { box-sizing: border-box; width: min(100%, 480px); }
+#message { overflow-wrap: anywhere; }
+.table-scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 1px solid #ccc; padding: 8px; text-align: left; vertical-align: top; }
+td small { display: block; font-style: italic; color: #555; }
