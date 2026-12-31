@@ -1,70 +1,106 @@
 # FileSure company search
 
-Search 600 made-up Indian companies by current name, former name or CIN.
-Plain HTML, CSS and JavaScript, with no framework, backend or build step.
+Live: https://filesure-company-search-sigma.vercel.app/
 
-## Run it
+A search page for 600 made-up Indian companies. It is for CAs, lawyers and business
+owners who need to find one exact company, even if they misspell the name, only know
+an old name, or have part of the CIN.
 
-    python3 -m http.server 8000
+Plain HTML, CSS and JavaScript. No framework, no backend, no build step.
 
-On Windows, use `py -m http.server 8000`. Then open:
+## How search works
 
-- http://localhost:8000/ for the search page
-- http://localhost:8000/tests/searches.html to run every search in the test list on the real page
-- http://localhost:8000/tests/ for checks on each separate part
+**Cleaning up text.** Names are compared in lowercase, without punctuation. "Pvt" counts
+as "Private" and "Ltd" as "Limited". "Private", "Limited" and "India" affect the order
+of results but never rule a company out. Spaces are removed from CINs. The page always
+shows the original text from the CSV.
 
-Opening `index.html` by double-clicking does not work, because browsers block
-a page opened that way from loading the CSV.
+**Ranking.** Best match first:
+
+1. Exact CIN, then the start or end of a CIN
+2. Exact current name
+3. Exact former name
+4. Current name starts with what was typed
+5. Current name contains the typed words
+6. Close spelling of a current name
+7. Partial or misspelt former name
+
+Ties go to the closest ending (Private Limited, then Limited, then India), then the
+oldest company.
+
+**Typos.** The page keeps a list of every word used in the company names. If a typed
+word isn't in the list and doesn't start a word in it, it is swapped for the closest
+word: up to 1 mistake for words of 4 to 7 letters, up to 2 for longer ones. The page
+then asks "Did you mean ...?".
+
+**Former names.** Any company with an old name shows "formerly ..." under its name. If
+the old name is why it was found, the row also says "found by this old name".
 
 ## Files
 
 | File | Job |
 |---|---|
 | `index.html` | Page structure |
-| `css/style.css` | The "Editorial Register" look, including the phone layout |
+| `css/style.css` | Design, including the phone layout |
 | `data/companies.csv` | The company data |
-| `fonts/` | Inter and Source Serif 4, with their licences |
-| `favicon.svg` | The browser tab icon |
-| `vercel.json` | Tells browsers to keep the fonts for a year |
-| `js/load.js` | Fetches and parses the CSV |
-| `js/normalise.js` | Cleans up names and CINs for matching |
-| `js/spelling.js` | Corrects typing mistakes and suggests names |
-| `js/search.js` | Finds and ranks matches |
-| `js/filter.js` | Applies State and Status, and counts results without them |
-| `js/render.js` | Draws the table, highlights and badges |
-| `js/messages.js` | Writes the results count, "Did you mean" and no-results help |
-| `js/keyboard.js` | Esc key, and closing the results dropdown |
-| `js/address.js` | Keeps the search in the page address |
 | `js/app.js` | Connects the page to the other parts |
-| `tests/searches.html` | Types every search from the test list into the real page and checks the rows |
-| `tests/index.html`, `tests/tests.js` | Checks each part on its own |
+| `js/load.js` | Fetches and reads the CSV |
+| `js/normalise.js` | Cleans up names and CINs |
+| `js/spelling.js` | Corrects typos and suggests names |
+| `js/search.js` | Finds and ranks matches |
+| `js/filter.js` | Applies the State and Status filters |
+| `js/render.js` | Draws the results table |
+| `js/messages.js` | Writes the results count, hints and error messages |
+| `js/address.js` | Keeps the search in the page address, so it can be shared |
+| `js/keyboard.js` | Handles Esc and closes the results dropdown |
+| `tests/searches.html` | Types the test searches into the real page and checks the rows |
+| `tests/index.html` | Test page for each part on its own |
+| `tests/tests.js` | The checks that page runs |
+| `fonts/` | Inter and Source Serif 4, with their licences |
+| `favicon.svg` | Browser tab icon |
+| `vercel.json` | Tells browsers to keep the fonts for a year |
 
-## Ranking
+## Run it
 
-1. Exact CIN, then the start or end of a CIN
-2. Exact current name
-3. Exact former name
-4. Current name starts with the search
-5. Current name contains the words
-6. Close spelling of a current name
-7. Partial or misspelt former name
+In the project folder:
 
-Ties go to the closest ending (Private Limited, Limited, India), then the oldest company.
+    python3 -m http.server 8000
 
-An exact former name ranks high on purpose: someone who types a company's full
-old name most likely wants that company, not one with a similar name.
+On Windows, use `py -m http.server 8000`. Then open http://localhost:8000/
 
-## Why no search library
+Double-clicking `index.html` won't work, because browsers block the CSV that way.
 
-Fuse.js 7.5.0 was tried on this data. Tuned, and given the cleaned-up names, it finds the
-same companies for the test searches. It was left out because it would add about 9 KB
-compressed and still need our own cleaning, ranking, CIN matching and "Did you mean".
+## Run the tests
 
-## Spelling mistakes
+With the server running, open these. Each shows how many checks passed.
 
-Every word used in the company names goes into a list. A typed word that is in the
-list, or starts a word in it, is left alone. Any other word is swapped for the
-closest word in the list, if it is close enough: 1 mistake for words of 4 to 7
-letters, 2 for longer ones. Shorter words are never changed.
+- http://localhost:8000/tests/searches.html
+- http://localhost:8000/tests/
 
-A typo that happens to spell another word in the list is not caught.
+## Decisions
+
+- **My own matching, not Fuse.js.** I compared them on 273 names with one typo each. Mine
+  found the right companies for all 273. The best Fuse.js setup I tried got 259, and the
+  other 14 included extra companies. It would also add about 9 KB, and I'd still need my
+  own ranking and CIN matching.
+- **Exact former names rank above similar current names.** My first plan put all old-name
+  matches last. That hid companies that used to have the exact name typed.
+- **Search first, then filter.** This lets the page say "Remove State: Delhi (7 results)"
+  when a filter hides everything.
+- **No typing delay (debounce).** Most searches take under 20 ms on my test machine, so a
+  delay would only make the page feel slower. Only the screen reader message waits for a pause.
+- **Results update as you type, and the Search button stays.** Some people look for a
+  button, and on phones it closes the keyboard.
+- **Fonts are stored in the project, not loaded from Google.** The page no longer waits
+  for another site before it can show text.
+
+## Known limitations
+
+- A typo that spells another word in the list is not caught.
+- Words under 4 letters are not corrected, and neither are mistakes in a CIN.
+- CIN search matches the start or end of the number, not the middle.
+- Typing a state in the search box doesn't work. Use the State filter.
+- Long result lists are not split into pages.
+- All the data loads in the browser. That is fine for 600 companies, but a full company
+  register would need a search server.
+- The automated tests were run in Chromium only, not Firefox or Safari.
