@@ -214,6 +214,22 @@
         "no sideways scrolling": fits(),
         "input text is at least 16px, so iPhones don't zoom in": parseFloat(frame.contentWindow.getComputedStyle(page.querySelector("#search-input")).fontSize) >= 16 });
 
+      const place = (selector) => page.querySelectorAll("#results tbody tr")[1].querySelector(selector).getBoundingClientRect();
+      const [name, badge, cin, state, date, money, former] =
+        [".name span", ".badge", "td.cin", "td.state", "td.date", "td.money", ".name i"].map(place);
+      const sameLine = (a, b) => a.top < b.bottom && b.top < a.bottom;
+      checkThat("Each entry reads in the order DESIGN.md gives", rows, {
+        "name and status badge share the top line": sameLine(name, badge) && badge.left >= name.right,
+        "then the CIN": cin.top >= name.bottom,
+        "then state, date and paid-up on one line": state.top >= cin.bottom && sameLine(state, date) && sameLine(date, money),
+        "then the former name": former.top >= state.bottom });
+      const box = (selector) => page.querySelector(selector).getBoundingClientRect();
+      const [input, stateBox, statusBox, button] = ["#search-input", "#state-filter", "#status-filter", ".search-bar button"].map(box);
+      checkThat("The search bar stacks", rows, {
+        "input on its own line": stateBox.top >= input.bottom,
+        "filters side by side": sameLine(stateBox, statusBox),
+        "Search button full width underneath": button.top >= stateBox.bottom && Math.abs(button.width - input.width) < 2 });
+
       frame.style.width = "1440px";
       search("");
     }

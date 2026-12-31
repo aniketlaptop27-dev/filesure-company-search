@@ -127,7 +127,9 @@ mark { padding: 0 2px; background: var(--highlight); color: inherit; }
   tbody { display: block; }
   tbody tr { display: flex; flex-wrap: wrap; align-items: flex-start; row-gap: 4px; padding: 16px 0; border-bottom: 1px solid var(--rule); }
   td { padding: 0; border: 0; }
-  td.name { order: 1; flex: 1 1 50%; padding-right: 12px; }
+  td.name { display: contents; } /* lets the former name move to the end of the entry */
+  td.name span { order: 1; flex: 1 1 50%; padding-right: 12px; }
+  td.name i { order: 5; flex: 0 0 100%; }
   td.status { order: 2; }
   td.cin { order: 3; flex: 0 0 100%; }
   td.state, td.date, td.money { order: 4; color: var(--muted); }
@@ -137,7 +139,7 @@ mark { padding: 0 2px; background: var(--highlight); color: inherit; }
 /* Phones: the header, headline and search bar stack */
 @media (max-width: 760px) {
   :root { --side: 20px; }
-  .site-header .page { padding-block: 20px; }
+  .site-header .page { flex-direction: column; row-gap: 4px; padding-block: 20px; }
   .hero { margin: 24px 0 20px; }
   h1 { font-size: 28px; }
   h1 br, .hero br { display: none; }
