@@ -108,6 +108,28 @@ async function run() {
   check("2019 does not match years in the middle of a CIN", cins("2019"), []);
   check("Two digits asks for more", search("41").status, "too-short");
 
+  section("CINs with mistakes");
+  for (const [what, text] of [
+    ["One wrong digit", "U91543WB1991PTC100412"], ["Two swapped digits", "U91534WB1991PTC100411"],
+    ["Letter O for zero", "U91543WB1991PTC1OO411"], ["Letter I for one", "U9I543WBI99IPTCI004II"],
+    ["One digit missing", "U91543WB199PTC100411"], ["Mistake in the first half", "u91534 wb1991"]]) {
+    check(`${what}: ${text}`, [cins(text), search(text).didYouMean], [[quillonCin], quillonCin]);
+  }
+  check("With a label: CIN: U91543WB1991PTC100411", cins("CIN: U91543WB1991PTC100411"), [quillonCin]);
+  check("Without the first letter: 91543", cins("91543"), [quillonCin]);
+  check("A CIN that is nothing like a real one", cins("U99999XX2000PTC999999"), []);
+  check("A short wrong number is not guessed", cins("100412"), []);
+
+  // Change each character of 100 CINs, one at a time, and see if the right company comes back.
+  const notFound = [];
+  for (const { cin } of companies.slice(0, 100)) {
+    for (let i = 0; i < cin.length; i++) {
+      const typo = cin.slice(0, i) + (/\d/.test(cin[i]) ? (Number(cin[i]) + 1) % 10 : "X") + cin.slice(i + 1);
+      if (!cins(typo).includes(cin)) notFound.push(typo);
+    }
+  }
+  check("Every one-character mistake in 100 CINs (2100 tried)", notFound, []);
+
   section("Search by former name");
   check("Everline Foods", cins("Everline Foods"), [quillonCin]);
   check("Harbourly Electricals Private Limited: the 3 real matches first", cins("Harbourly Electricals Private Limited").slice(0, 3),
@@ -170,6 +192,24 @@ async function run() {
     }
   }
   check(`One-letter mistakes put right (${tried} tried)`, wrong, []);
+
+  section("Extra words and bigger mistakes");
+  const seven = cins("manthan logistics");
+  for (const text of ["manthan logistics karnataka", "Manthan Logistics Private Limited, Karnataka", "manthan logistics west bengal",
+    "M/s Manthan Logistics", "the manthan logistics", "manthan logistics 1994", "manthan logistcs telangana",
+    "manthanlogistics", "manten logistic"]) {
+    check(text, cins(text).sort(), [...seven].sort());
+  }
+  check("Says which words were left out", search("manthan logistics west bengal").leftOut, "west bengal");
+  check("Nothing left out of a normal search", search("manthan logistics pvt ltd").leftOut, "");
+  check("qullion agro", cins("qullion agro").sort(), cins("quillon agro").sort());
+  check("blue peek software", cins("blue peek software").length, 4);
+  check("Did you mean gives the whole word", search("harborly electrical").didYouMean, "Harbourly Electricals");
+  // Real words in a combination no company has must not be "corrected" to another company.
+  const words = [0, 1].map((i) => [...new Set(companies.map((c) => c.match.name.core[i]))]);
+  const real = new Set(companies.flatMap((c) => [c.match.name.core.join(" "), c.match.oldName?.core.join(" ")]));
+  const madeUp = words[0].flatMap((a) => words[1].map((b) => `${a} ${b}`)).filter((name) => !real.has(name));
+  check(`Correctly spelt names that don't exist find nothing (${madeUp.length} tried)`, madeUp.filter((name) => cins(name).length > 0), []);
 
   section("Exact and similar");
   const exactCount = (text) => search(text).results.filter(isExact).length;

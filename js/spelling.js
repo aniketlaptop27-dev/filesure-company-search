@@ -79,23 +79,66 @@ export function countMistakes(typed, target) {
   return { whole: lastRow[target.length], start: Math.min(...lastRow) };
 }
 
-// Used when a search finds nothing at all: up to 3 real names that look a bit like it.
-// Much more forgiving than correctWords, because these are only suggestions.
-export function suggestNames(companies, text) {
-  const typed = splitName(text).core.join(" ");
-  if (typed === "" || typed.length > 60) return [];
-
+// Every different company name, current and former, without "Private Limited" and so on.
+export function listNames(companies) {
   const names = new Set();
   for (const { match } of companies) {
     names.add(match.name.core.join(" "));
     if (match.oldName) names.add(match.oldName.core.join(" "));
   }
-  return [...names]
-    .map((name) => ({ name, mistakes: countMistakes(typed, name).whole }))
+  return [...names];
+}
+
+// Looks for a complete company name inside a longer search.
+// ["manthan", "logistics", "karnataka"] -> { core: ["manthan", "logistics"], leftOut: ["karnataka"] }
+export function findNameInside(core, names) {
+  for (let length = core.length - 1; length >= 2; length--) {
+    for (let start = 0; start + length <= core.length; start++) {
+      const part = core.slice(start, start + length);
+      if (names.includes(part.join(" "))) {
+        return { core: part, leftOut: [...core.slice(0, start), ...core.slice(start + length)] };
+      }
+    }
+  }
+  return null;
+}
+
+// Compares the whole search with whole names, for mistakes that word-by-word correction
+// misses, such as "manthanlogistics" or "blue peek software".
+// Returns null when nothing is close, or when two names are equally close.
+export function closestName(typed, candidates) {
+  if (typed.length < 6) return null;
+  const [best, second] = rankByMistakes(typed, candidates);
+  const allowed = Math.max(2, typed.length * 0.2);
+  if (!best || best.mistakes > allowed || best.mistakes === second?.mistakes) return null;
+  return best.name;
+}
+
+// Used when a search finds nothing at all: up to 3 real names that look a bit like it.
+// Much more forgiving than closestName, because these are only suggestions.
+export function suggestNames(companies, text) {
+  const typed = splitName(text).core.join(" ");
+  if (typed === "") return [];
+  return rankByMistakes(typed, listNames(companies))
     .filter(({ mistakes }) => mistakes <= typed.length * 0.4)
-    .sort((a, b) => a.mistakes - b.mistakes)
     .slice(0, 3)
     .map(({ name }) => titleCase(name));
+}
+
+function rankByMistakes(typed, names) {
+  if (typed.length > 60) return []; // much longer than any real name
+  return names
+    .map((name) => ({ name, mistakes: countMistakes(typed, name).whole }))
+    .sort((a, b) => a.mistakes - b.mistakes);
+}
+
+// "harbourly electrical" -> "harbourly electricals", when only one word fits
+export function finishWords(words, vocabulary) {
+  return words.map((typed) => {
+    if (vocabulary.includes(typed)) return typed;
+    const endings = vocabulary.filter((word) => word.startsWith(typed));
+    return endings.length === 1 ? endings[0] : typed;
+  });
 }
 
 export function titleCase(text) {

@@ -70,9 +70,10 @@ function startSearching(companies) {
     let content;
     let spoken; // a short version for screen readers
     if (results.length > 0) {
-      content = summaryMessage({ results, didYouMean: found.didYouMean }, filters, jumpTo);
+      content = summaryMessage({ ...found, results }, filters, jumpTo);
       spoken = `${countText(results.length)}.`;
       if (found.didYouMean) spoken += ` Did you mean ${found.didYouMean}?`;
+      if (found.leftOut) spoken += ` Left out ${found.leftOut}.`;
     } else if (found.status === "empty" && !browsing) {
       content = emptyMessage(filters);
       spoken = `Ready to search ${companies.length} companies.`;

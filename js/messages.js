@@ -5,6 +5,7 @@
 
 import { makeAddress } from "./address.js";
 import { isExact, TIER } from "./search.js";
+import { titleCase } from "./spelling.js";
 
 export const loadingMessage = () => [make("p", "summary", "Loading companies…")];
 
@@ -24,18 +25,30 @@ const NUMBERS = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eig
 export const countText = (count) => (count === 1 ? "1 company found" : `${count} companies found`);
 
 // "7 companies found. Did you mean Manthan Logistics? Seven companies share a similar name…"
-export function summaryMessage({ results, didYouMean }, filters, jumpTo) {
+export function summaryMessage({ results, didYouMean, leftOut }, filters, jumpTo) {
   const line = make("p", "summary", makeCount(results, jumpTo));
 
   if (didYouMean) {
     const link = makeLink(didYouMean, { text: didYouMean, ...filters });
     line.append(" ", make("span", "strong", "Did you mean ", link, "?"));
   }
+  if (leftOut) line.append(" ", ...leftOutNote(leftOut, results, filters));
   if (shareOneName(results)) {
     const count = NUMBERS[results.length] ?? results.length;
     line.append(` ${count} companies share a similar name — compare CIN, state and date below.`);
   }
   return [line];
+}
+
+// "Left out “karnataka”. Show only Karnataka?" The link appears if the words are a state.
+function leftOutNote(leftOut, results, filters) {
+  const note = make("span", "strong", `Left out “${leftOut}”.`);
+  const state = results.map(({ company }) => company.state).find((name) => name.toLowerCase() === leftOut);
+  if (!state || filters.state) return [note];
+  const text = titleCase(results[0].matchedOldName
+    ? results[0].company.match.oldName.core.join(" ")
+    : results[0].company.match.name.core.join(" "));
+  return [note, " ", makeLink(`Show only ${state}`, { ...filters, text, state }), "."];
 }
 
 // Plain text, or a dropdown when there are both exact matches and similar names.

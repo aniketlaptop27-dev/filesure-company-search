@@ -2,11 +2,28 @@
 
 Live: https://filesure-company-search-sigma.vercel.app/
 
+More detail: [ARCHITECTURE.md](ARCHITECTURE.md) (how the parts connect) and
+[BUILD_LOG.md](BUILD_LOG.md) (what was built, in what order).
+
 A search page for 600 made-up Indian companies. It is for CAs, lawyers and business
 owners who need to find one exact company, even if they misspell the name, only know
 an old name, or have part of the CIN.
 
 Plain HTML, CSS and JavaScript. No framework, no backend, no build step.
+
+## Screenshots
+
+**First visit**
+
+| Desktop | Mobile |
+|---|---|
+| <img src="docs/screenshots/desktop-landing.png" alt="First visit on desktop: an empty search box with three example searches" width="620"> | <img src="docs/screenshots/mobile-landing.png" alt="First visit on mobile: the search box, filters and button are stacked" width="200"> |
+
+**Half a name typed ("manthan logi")**
+
+| Desktop | Mobile |
+|---|---|
+| <img src="docs/screenshots/desktop-half-typed.png" alt="Seven Manthan Logistics companies in a table on desktop" width="620"> | <img src="docs/screenshots/mobile-half-typed.png" alt="The same companies as stacked entries on mobile" width="200"> |
 
 ## How search works
 
@@ -30,8 +47,17 @@ oldest company.
 
 **Typos.** The page keeps a list of every word used in the company names. If a typed
 word isn't in the list and doesn't start a word in it, it is swapped for the closest
-word: up to 1 mistake for words of 4 to 7 letters, up to 2 for longer ones. The page
-then asks "Did you mean ...?".
+word: up to 1 mistake for words of 4 to 7 letters, up to 2 for longer ones. If that finds
+nothing, the whole search is compared with whole names, which catches "manthanlogistics".
+The page then asks "Did you mean ...?".
+
+**Extra words.** If a search has a complete company name with other words around it, such
+as "manthan logistics karnataka", the page searches for the name, says what it left out,
+and offers the State filter if the words were a state.
+
+**Mistakes in a CIN.** If a CIN matches nothing, the page shows the closest one, up to 2
+mistakes away. It reads the letter O as zero, and I or L as one. This needs at least 10
+characters, because shorter numbers could be close to several companies.
 
 **Former names.** Any company with an old name shows "formerly ..." under its name. If
 the old name is why it was found, the row also says "found by this old name".
@@ -58,6 +84,9 @@ the old name is why it was found, the row also says "found by this old name".
 | `tests/tests.js` | The checks that page runs |
 | `fonts/` | Inter and Source Serif 4, with their licences |
 | `favicon.svg` | Browser tab icon |
+| `ARCHITECTURE.md` | How the parts connect |
+| `BUILD_LOG.md` | What was built at each stage |
+| `docs/` | Design reference, test searches, diagram and screenshots |
 | `vercel.json` | Tells browsers to keep the fonts for a year |
 
 ## Run it
@@ -97,9 +126,9 @@ With the server running, open these. Each shows how many checks passed.
 ## Known limitations
 
 - A typo that spells another word in the list is not caught.
-- Words under 4 letters are not corrected, and neither are mistakes in a CIN.
+- Words under 4 letters are not corrected, and neither are mistakes in a CIN shorter than 10 characters.
 - CIN search matches the start or end of the number, not the middle.
-- Typing a state in the search box doesn't work. Use the State filter.
+- A state typed in the search box is not applied by itself. The page offers it as a filter.
 - Long result lists are not split into pages.
 - All the data loads in the browser. That is fine for 600 companies, but a full company
   register would need a search server.

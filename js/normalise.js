@@ -9,6 +9,7 @@ const LEGAL_WORDS = new Set(["private", "limited", "india"]);
 export function normaliseName(text) {
   return text
     .toLowerCase()
+    .replace(/^\s*(m\/s\b|messrs\b)/, " ") // "M/s Manthan Logistics", common on Indian invoices
     .replace(/[^a-z0-9]+/g, " ") // punctuation and extra spaces become one space
     .replace(/\bltd\b/g, "limited")
     .replace(/\bpvt\b/g, "private")
@@ -29,7 +30,11 @@ export function splitName(text) {
   };
 }
 
-// "u91543 wb1991" -> "U91543WB1991"
+// "u91543 wb1991" -> "U91543WB1991", and "CIN: U91543..." -> "U91543..."
 export function normaliseCin(text) {
-  return text.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return withoutCinLabel(text).toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
+export function withoutCinLabel(text) {
+  return text.replace(/^\s*CIN\b(\s*(no|number)\b)?/i, "");
 }
