@@ -91,13 +91,14 @@ export function noResultsMessage({ text, status, filters, waysOut, suggestions }
     tips.push([makeLink(label, { text, ...next }), ` (${count === 1 ? "1 result" : `${count} results`})`]);
   }
   if (suggestions.length > 0) {
-    const links = suggestions.flatMap((name, i) => [i > 0 ? " or " : "", makeLink(name, { text: name, ...filters })]);
+    // These links leave the filters out, so they always lead to results.
+    const links = suggestions.flatMap((name, i) => [i > 0 ? " or " : "", makeLink(name, { text: name })]);
     tips.push(["Did you mean ", ...links, "?"]);
   }
-  if (!becauseOfFilters && status === "cin") {
+  if (status === "cin") {
     tips.push(["Check the number, or type only the last 6 digits of the CIN."]);
     tips.push(["Search by the company name instead."]);
-  } else if (!becauseOfFilters) {
+  } else if (typed) {
     tips.push(["Check the spelling, or type only the first word of the name."]);
     tips.push(["Search by CIN. The last 6 digits are enough, for example ", makeLink("100411", { text: "100411" }), "."]);
   }

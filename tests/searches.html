@@ -168,7 +168,16 @@
         ["U36240MH2012PTC125756", "U10105KL2018PLC137675", "U42931RJ2008PTC175761"], { anyOrder: true, total: 3 });
       rows = search("manthan logistics", "Delhi");
       checkThat("manthan logistics + Delhi: no results, with a hint", rows, {
-        "no rows": rows.length === 0, "offers to remove the filter": message().includes("Remove State: Delhi (7 results)") });
+        "no rows": rows.length === 0, "offers to remove the filter": message().includes("Remove State: Delhi (7 results)"),
+        "says to check the spelling": message().includes("Check the spelling"),
+        "says to search by CIN": message().includes("Search by CIN") });
+      rows = search("manthan logistcs", "Delhi");
+      checkThat("manthan logistcs (misspelt) + Delhi: also asks Did you mean", rows, {
+        "no rows": rows.length === 0, "offers to remove the filter": message().includes("Remove State: Delhi (7 results)"),
+        "Did you mean": message().includes("Did you mean Manthan Logistics?") });
+      rows = search("manthan logistcs");
+      checkThat("Summary line reads like the design", rows, {
+        "count, then Did you mean": message().startsWith("7 companies found. Did you mean Manthan Logistics?") });
       rows = search("", "Kerala", "Strike Off");
       checkThat("Nothing typed + Kerala + Strike Off: 6 companies", rows, {
         "6 rows": rows.length === 6, "all match the filters": rows.every((row) => row.state === "Kerala" && row.status === "Strike Off") });
@@ -185,6 +194,8 @@
       checkThat("qwertyuiop: no results, with suggestions", rows, {
         "no rows": rows.length === 0, "says so": message().includes("No company matches"),
         "gives suggestions": page.querySelectorAll(".tips li").length > 0 });
+
+      checkThat("The box has a length limit", [], { "100 characters": page.querySelector("#search-input").maxLength === 100 });
 
       const fits = () => page.documentElement.scrollWidth <= frame.clientWidth;
       const barHeight = () => page.querySelector(".search-bar").offsetHeight;

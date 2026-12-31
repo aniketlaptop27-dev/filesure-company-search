@@ -43,7 +43,7 @@ function startSearching(companies) {
         status: found.status,
         filters,
         waysOut: waysToGetResults(beforeFilters, filters),
-        suggestions: beforeFilters.length === 0 && found.status === "name" ? suggestNames(companies, text) : [],
+        suggestions: suggestionsFor(found, text),
       });
     }
 
@@ -53,9 +53,18 @@ function startSearching(companies) {
     history.replaceState(null, "", makeAddress({ text, ...filters }));
   }
 
+  // Names to offer when nothing is found. If the spelling was corrected but the filters
+  // hid every result, offer the corrected name. If the search itself found nothing,
+  // offer names that look similar.
+  function suggestionsFor(found, text) {
+    if (found.didYouMean && found.results.length > 0) return [found.didYouMean];
+    if (found.status === "name" && found.results.length === 0) return suggestNames(companies, text);
+    return [];
+  }
+
   function showAddress() {
     const { text, state, status } = readAddress(location.search);
-    input.value = text;
+    input.value = text.slice(0, input.maxLength); // the box only limits typing, not the address
     setSelect(stateSelect, state);
     setSelect(statusSelect, status);
     update();

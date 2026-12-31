@@ -59,6 +59,7 @@ h1 { margin: 0; font: 400 38px/1.15 var(--serif); color: var(--ink); }
 }
 .search-bar input { flex: 1; min-width: 0; padding: 0 18px; background: transparent; color: var(--ink); font-size: 18px; }
 .search-bar :focus-visible { outline-offset: -6px; }
+.search-bar input:focus-visible { outline: none; } /* the blinking cursor shows it is active */
 
 .filter { position: relative; border-left: 2px solid var(--ink); background: var(--paper); }
 .filter::after { content: "▾"; position: absolute; right: 17px; top: 50%; transform: translateY(-50%); color: var(--ink); pointer-events: none; }
