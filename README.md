@@ -23,6 +23,9 @@ a page opened that way from loading the CSV.
 | `index.html` | Page structure |
 | `css/style.css` | The "Editorial Register" look, including the phone layout |
 | `data/companies.csv` | The company data |
+| `fonts/` | Inter and Source Serif 4, with their licences |
+| `favicon.svg` | The browser tab icon |
+| `vercel.json` | Tells browsers to keep the fonts for a year |
 | `js/load.js` | Fetches and parses the CSV |
 | `js/normalise.js` | Cleans up names and CINs for matching |
 | `js/spelling.js` | Corrects typing mistakes and suggests names |

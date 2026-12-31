@@ -15,5 +15,6 @@ export function makeAddress({ text = "", state = "", status = "" }) {
   if (text.trim()) params.set("q", text.trim());
   if (state) params.set("state", state);
   if (status) params.set("status", status);
-  return `?${params}`;
+  const query = params.toString();
+  return query ? `?${query}` : "./"; // "./" is the plain address, with no search
 }

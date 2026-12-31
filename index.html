@@ -5,9 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FileSure: The Company Register</title>
   <meta name="description" content="Look up any company by current name, former name or CIN, even if you're not sure of the spelling.">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,600;1,400&family=Source+Serif+4:opsz,wght@8..60,400&display=swap">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+
+  <!-- Ask for everything the page needs at once, instead of one file leading to the next. -->
+  <link rel="preload" href="fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/source-serif-4-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="data/companies.csv" as="fetch" crossorigin>
+  <link rel="modulepreload" href="js/load.js">
+  <link rel="modulepreload" href="js/normalise.js">
+  <link rel="modulepreload" href="js/spelling.js">
+  <link rel="modulepreload" href="js/search.js">
+  <link rel="modulepreload" href="js/filter.js">
+  <link rel="modulepreload" href="js/render.js">
+  <link rel="modulepreload" href="js/messages.js">
+  <link rel="modulepreload" href="js/address.js">
   <link rel="stylesheet" href="css/style.css">
   <script type="module" src="js/app.js"></script>
 </head>
