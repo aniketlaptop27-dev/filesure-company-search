@@ -7,9 +7,13 @@ import { applyFilters, listAll, waysToGetResults } from "./filter.js";
 import { suggestNames } from "./spelling.js";
 import { renderTable } from "./render.js";
 import { readAddress, makeAddress } from "./address.js";
+import { setUpKeyboard } from "./keyboard.js";
 import {
   countText, summaryMessage, emptyMessage, tooShortMessage, tooGeneralMessage, noResultsMessage,
+  loadingMessage, loadFailedMessage,
 } from "./messages.js";
+
+const ANNOUNCE_DELAY = 700; // milliseconds without typing before a screen reader speaks
 
 const find = (selector) => document.querySelector(selector);
 const form = find("#search-form");
@@ -19,6 +23,38 @@ const statusSelect = find("#status-filter");
 const message = find("#message");
 const announcement = find("#announcement");
 const table = find("#results");
+
+// ---- Starting: load the list, or offer to try again ----
+
+let loadState = "loading"; // then "ready" or "failed"
+
+async function start() {
+  loadState = "loading";
+  message.replaceChildren(...loadingMessage());
+  announcement.textContent = "Loading companies.";
+  try {
+    const companies = await loadCompanies("data/companies.csv");
+    startSearching(companies);
+    loadState = "ready";
+  } catch (error) {
+    console.error(error);
+    loadState = "failed";
+    message.replaceChildren(...loadFailedMessage(start));
+    announcement.textContent = "The company list could not be loaded. Use the Try again button.";
+  }
+}
+
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (loadState === "failed") start(); // pressing Search is another way to try again
+});
+
+// Show a shared search in the box straight away, before the list has loaded.
+if (!input.value) input.value = cutToFit(readAddress(location.search).text);
+setUpKeyboard(input);
+start();
+
+// ---- Searching, once the list has loaded ----
 
 function startSearching(companies) {
   const search = createSearch(companies);
@@ -32,12 +68,18 @@ function startSearching(companies) {
     const results = applyFilters(beforeFilters, filters);
 
     let content;
+    let spoken; // a short version for screen readers
     if (results.length > 0) {
       content = summaryMessage({ results, didYouMean: found.didYouMean }, filters, jumpTo);
-    } else if (found.status === "empty" && !browsing) content = emptyMessage(filters);
-    else if (found.status === "too-short") content = tooShortMessage();
-    else if (found.status === "too-general") content = tooGeneralMessage();
-    else {
+      spoken = `${countText(results.length)}.`;
+      if (found.didYouMean) spoken += ` Did you mean ${found.didYouMean}?`;
+    } else if (found.status === "empty" && !browsing) {
+      content = emptyMessage(filters);
+      spoken = `Ready to search ${companies.length} companies.`;
+    } else if (found.status === "too-short" || found.status === "too-general") {
+      content = found.status === "too-short" ? tooShortMessage() : tooGeneralMessage();
+      spoken = content[0].textContent;
+    } else {
       content = noResultsMessage({
         text,
         status: found.status,
@@ -45,11 +87,12 @@ function startSearching(companies) {
         waysOut: waysToGetResults(beforeFilters, filters),
         suggestions: suggestionsFor(found, text),
       });
+      spoken = `${content[0].textContent} Suggestions are listed below the search bar.`;
     }
 
     message.replaceChildren(...content);
     renderTable(table, results, found.words);
-    announcement.textContent = results.length > 0 ? countText(results.length) : message.textContent;
+    announceSoon(spoken);
     history.replaceState(null, "", makeAddress({ text, ...filters }));
   }
 
@@ -64,18 +107,23 @@ function startSearching(companies) {
 
   function showAddress() {
     const { text, state, status } = readAddress(location.search);
-    input.value = text.slice(0, input.maxLength); // the box only limits typing, not the address
+    input.value = cutToFit(text);
     setSelect(stateSelect, state);
     setSelect(statusSelect, status);
     update();
   }
+
+  find("#company-count").textContent = companies.length;
+  fillSelect(stateSelect, companies.map((company) => company.state));
+  fillSelect(statusSelect, companies.map((company) => company.status));
 
   input.addEventListener("input", update);
   stateSelect.addEventListener("change", update);
   statusSelect.addEventListener("change", update);
   form.addEventListener("submit", () => {
     update();
-    input.blur(); // closes the keyboard on phones
+    // On a phone, close the keyboard to show the results. On a computer, stay in the box.
+    if (matchMedia("(pointer: coarse)").matches) input.blur();
   });
 
   // Links such as "Did you mean" change the search without reloading the page.
@@ -88,7 +136,23 @@ function startSearching(companies) {
   });
   window.addEventListener("popstate", showAddress); // the browser's Back button
 
+  // The box may have been changed while the list was loading, so it wins over the address.
+  history.replaceState(null, "", makeAddress({ ...readAddress(location.search), text: input.value }));
   showAddress();
+}
+
+// ---- Small helpers ----
+
+// Waits for a pause in typing, so a screen reader isn't interrupted on every letter.
+let announceTimer;
+function announceSoon(text) {
+  clearTimeout(announceTimer);
+  announceTimer = setTimeout(() => { announcement.textContent = text; }, ANNOUNCE_DELAY);
+}
+
+// The box's length limit only applies to typing, not to text from the address.
+function cutToFit(text) {
+  return text.slice(0, input.maxLength);
 }
 
 function jumpTo(rowIndex) {
@@ -105,25 +169,3 @@ function setSelect(select, value) {
   select.value = value;
   if (select.selectedIndex === -1) select.value = ""; // an unknown value in the address
 }
-
-async function start() {
-  // Attached before loading, so pressing Search early doesn't reload the page.
-  form.addEventListener("submit", (event) => event.preventDefault());
-
-  try {
-    const companies = await loadCompanies("data/companies.csv");
-    find("#company-count").textContent = companies.length;
-    fillSelect(stateSelect, companies.map((company) => company.state));
-    fillSelect(statusSelect, companies.map((company) => company.status));
-    // Keep anything typed while the list was still loading.
-    if (input.value) {
-      history.replaceState(null, "", makeAddress({ ...readAddress(location.search), text: input.value }));
-    }
-    startSearching(companies);
-  } catch (error) {
-    console.error(error);
-    message.textContent = "The company list could not be loaded. Please refresh the page.";
-  }
-}
-
-start();

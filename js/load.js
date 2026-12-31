@@ -12,8 +12,10 @@ const COLUMNS = [
   "paid_up_capital_inr",
 ];
 
+const TIME_LIMIT = 20000; // milliseconds before giving up on a stuck download
+
 export async function loadCompanies(url) {
-  const response = await fetch(url);
+  const response = await fetch(url, { signal: AbortSignal.timeout(TIME_LIMIT) });
   if (!response.ok) {
     throw new Error(`Could not load the company list (error ${response.status}).`);
   }
@@ -58,6 +60,8 @@ export function rowsToCompanies([header = [], ...rows]) {
   if (missing.length > 0) {
     throw new Error(`The company list is missing: ${missing.join(", ")}.`);
   }
+
+  if (rows.length === 0) throw new Error("The company list is empty.");
 
   return rows.map((cells) => {
     const get = (column) => cells[header.indexOf(column)] ?? "";

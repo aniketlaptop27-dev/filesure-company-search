@@ -48,8 +48,12 @@ export function createSearch(companies) {
     if (query.full === "") return answer("name"); // only symbols
     if (query.core.length === 0) return answer("too-general");
 
+    const results = rank(companies, (company) => nameTier(company, query), query, misspelt);
+    // "pri" matches no company's own name, but it is the start of "private".
+    if (results.length === 0 && query.onlyLegalStart) return answer("too-general");
+
     return answer("name", {
-      results: rank(companies, (company) => nameTier(company, query), query, misspelt),
+      results,
       words: [...query.core, ...query.legal],
       didYouMean: misspelt ? titleCase(query.core.join(" ")) : null,
     });
@@ -64,7 +68,9 @@ function prepareQuery(text, vocabulary) {
   const query = splitName(correctWords(typed.full.split(" "), vocabulary).join(" "));
   // A slip in "private limited" is fixed quietly. Only a slip in the main name counts.
   const misspelt = query.core.some((word) => !typed.core.includes(word));
-  return { query: { ...query, core: dropUnfinishedLegalWord(query.core) }, misspelt };
+  const core = dropUnfinishedLegalWord(query.core);
+  const onlyLegalStart = core.length === 1 && startsLegalWord(core[0]);
+  return { query: { ...query, core, onlyLegalStart }, misspelt };
 }
 
 // A CIN has digits, and never more than 3 letters in a row (like "PTC").
@@ -99,17 +105,21 @@ function startsWithQuery(name, query) {
 }
 
 // Every typed word must be the start of some word in the name, in any order.
+// A lone "p" is only compared with the main name. Otherwise it would match "Private"
+// and list almost every company.
 function containsQuery(name, query) {
-  const nameWords = name.full.split(" ");
+  const nameWords = query.onlyLegalStart ? name.core : name.full.split(" ");
   return query.core.every((typed) => nameWords.some((word) => word.startsWith(typed)));
 }
 
 // Results update while typing, so "manthan logistics pv" is on its way to "pvt ltd".
 // Ignore that unfinished word once there are two real words to search with.
 function dropUnfinishedLegalWord(core) {
-  const last = core.at(-1);
-  const unfinished = ["private", "pvt", "limited", "ltd", "india"].some((word) => word.startsWith(last));
-  return core.length > 2 && unfinished ? core.slice(0, -1) : core;
+  return core.length > 2 && startsLegalWord(core.at(-1)) ? core.slice(0, -1) : core;
+}
+
+function startsLegalWord(typed) {
+  return ["private", "pvt", "limited", "ltd", "india"].some((word) => word.startsWith(typed));
 }
 
 function hasEnding({ legal }) {

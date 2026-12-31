@@ -208,6 +208,17 @@
           "no sideways scrolling": fits(), "search bar stays the same height": barHeight() === before });
       }
 
+      section("Keyboard");
+      const press = (key) => page.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+      const boxText = () => page.querySelector("#search-input").value;
+      search("Harbourly Electricals Private Limited");
+      page.querySelector("#search-input").focus();
+      page.querySelector("details").open = true;
+      press("Escape");
+      const closedFirst = !page.querySelector("details").open && boxText() !== "";
+      press("Escape");
+      checkThat("Esc closes the dropdown first, then clears the box", [], { "dropdown closed": closedFirst, "box cleared": boxText() === "" });
+
       section("Phone (check on a real phone too)");
       rows = search("Harbourly Electricals Private Limited");
       checkThat("Results at phone width", rows, {

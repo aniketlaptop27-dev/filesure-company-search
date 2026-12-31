@@ -1,10 +1,23 @@
 // messages.js: writes what appears between the search bar and the table: the results
-// count, "Did you mean", example searches, and help when nothing is found.
+// count, "Did you mean", example searches, loading, and help when something goes wrong.
 // Each function returns a list of page elements. The links are ordinary links such as
 // ?q=manthan+logistics, which app.js follows without reloading the page.
 
 import { makeAddress } from "./address.js";
 import { isExact, TIER } from "./search.js";
+
+export const loadingMessage = () => [make("p", "summary", "Loading companies…")];
+
+export function loadFailedMessage(tryAgain) {
+  const button = make("button", "try-again", "Try again");
+  button.type = "button";
+  button.addEventListener("click", tryAgain);
+  return [
+    make("p", "no-results", "The company list could not be loaded."),
+    make("p", "summary", "Check your internet connection. Anything you typed is still in the box."),
+    button,
+  ];
+}
 
 const NUMBERS = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
 

@@ -65,6 +65,11 @@ async function run() {
   check("A wrong file gives a clear error", errorFrom(() => rowsToCompanies([["name"]])),
     "The company list is missing: company_number, old_name, state, incorporated, status, paid_up_capital_inr.");
 
+  check("An empty file gives a clear error", errorFrom(() => rowsToCompanies(parseCsv("company_number,name,old_name,state,incorporated,status,paid_up_capital_inr"))),
+    "The company list is empty.");
+  check("A missing file gives a clear error", await loadCompanies("../data/missing.csv").catch((error) => error.message),
+    "Could not load the company list (error 404).");
+
   section("Cleaning up names");
   check("Pvt Ltd", normaliseName("Harbourly Electricals Pvt Ltd"), "harbourly electricals private limited");
   check("Pvt. Ltd. with dots", normaliseName("Harbourly Electricals Pvt.Ltd."), "harbourly electricals private limited");
@@ -197,6 +202,8 @@ async function run() {
   check("Nonsense gets no name suggestions", suggestNames(companies, "qwertyuiop"), []);
   check("Extra word gets a suggestion", suggestNames(companies, "manthan logistics xyz")[0], "Manthan Logistics");
   check("300 characters", cins("a".repeat(300)), []);
+  check("pri, on its way to private", search("pri").status, "too-general");
+  check("p does not match Private", search("p").results.every((r) => [...r.company.match.name.core, ...(r.company.match.oldName?.core ?? [])].some((word) => word.startsWith("p"))), true);
   check("Only private limited", search("private limited").status, "too-general");
 
   section("Dates and capital");

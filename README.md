@@ -33,6 +33,7 @@ a page opened that way from loading the CSV.
 | `js/filter.js` | Applies State and Status, and counts results without them |
 | `js/render.js` | Draws the table, highlights and badges |
 | `js/messages.js` | Writes the results count, "Did you mean" and no-results help |
+| `js/keyboard.js` | Esc key, and closing the results dropdown |
 | `js/address.js` | Keeps the search in the page address |
 | `js/app.js` | Connects the page to the other parts |
 | `tests/searches.html` | Types every search from the test list into the real page and checks the rows |
