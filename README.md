@@ -10,7 +10,8 @@ Plain HTML, CSS and JavaScript, with no framework, backend or build step.
 On Windows, use `py -m http.server 8000`. Then open:
 
 - http://localhost:8000/ for the search page
-- http://localhost:8000/tests/ for the tests
+- http://localhost:8000/tests/searches.html to run every search in the test list on the real page
+- http://localhost:8000/tests/ for checks on each separate part
 
 Opening `index.html` by double-clicking does not work, because browsers block
 a page opened that way from loading the CSV.
@@ -31,7 +32,8 @@ a page opened that way from loading the CSV.
 | `js/messages.js` | Writes the results count, "Did you mean" and no-results help |
 | `js/address.js` | Keeps the search in the page address |
 | `js/app.js` | Connects the page to the other parts |
-| `tests/` | Test page |
+| `tests/searches.html` | Types every search from the test list into the real page and checks the rows |
+| `tests/index.html`, `tests/tests.js` | Checks each part on its own |
 
 ## Ranking
 
@@ -47,6 +49,12 @@ Ties go to the closest ending (Private Limited, Limited, India), then the oldest
 
 An exact former name ranks high on purpose: someone who types a company's full
 old name most likely wants that company, not one with a similar name.
+
+## Why no search library
+
+Fuse.js 7.5.0 was tried on this data. Tuned, and given the cleaned-up names, it finds the
+same companies for the test searches. It was left out because it would add about 9 KB
+compressed and still need our own cleaning, ranking, CIN matching and "Did you mean".
 
 ## Spelling mistakes
 

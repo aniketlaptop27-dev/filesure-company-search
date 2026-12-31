@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FileSure search: every search in TEST_SEARCHES.md</title>
+  <style>
+    body { background: #FBF7EF; color: #2A2118; font: 15px/1.5 system-ui, sans-serif; max-width: 1000px; margin: 0 auto; padding: 32px 20px; }
+    h1, h2 { font-family: Georgia, serif; font-weight: normal; }
+    h2 { margin: 32px 0 0; border-bottom: 2px solid #2A2118; }
+    details { padding: 8px 0; border-bottom: 1px solid #E7DFD0; overflow-wrap: anywhere; }
+    summary { cursor: pointer; }
+    pre { margin: 8px 0; white-space: pre-wrap; font-size: 13px; color: #5C5142; }
+    .pass b { color: #2F6B3A; }
+    .fail b { color: #A3302A; }
+    .frame { overflow: auto; margin-top: 12px; border: 1px solid #2A2118; }
+    iframe { display: block; border: 0; height: 900px; }
+  </style>
+</head>
+<body>
+  <h1>Every search in TEST_SEARCHES.md</h1>
+  <p id="total">Running…</p>
+  <p>Each search is typed into the real page, shown at the bottom. Click a check to see the rows it found.</p>
+  <main></main>
+  <h2>The page being tested</h2>
+  <div class="frame"><iframe src="../index.html" style="width: 1440px" title="The search page"></iframe></div>
+
+  <script type="module">
+    const frame = document.querySelector("iframe");
+    const main = document.querySelector("main");
+    let passed = 0, total = 0;
+    let page; // the search page inside the frame
+
+    // ---- Helpers ----
+
+    // Types a search, sets the filters, and returns the rows that appear.
+    function search(text, state = "", status = "") {
+      page.querySelector("#state-filter").value = state;
+      page.querySelector("#status-filter").value = status;
+      const input = page.querySelector("#search-input");
+      input.value = text;
+      input.dispatchEvent(new Event("input"));
+      return [...page.querySelectorAll("#results tbody tr")].map((row) => {
+        const read = (selector) => row.querySelector(selector)?.textContent ?? "";
+        return {
+          name: read(".name span"), former: read(".name i"), cin: read("td.cin"),
+          state: read("td.state"), date: read("td.date"), status: read("td.status"),
+        };
+      });
+    }
+    const message = () => page.querySelector("#message").innerText.trim();
+    const section = (title) => main.append(Object.assign(document.createElement("h2"), { textContent: title }));
+
+    // `problems` is a list of things that went wrong. Empty means the check passed.
+    function report(label, problems, rows) {
+      total++;
+      if (problems.length === 0) passed++;
+      const item = document.createElement("details");
+      item.className = problems.length === 0 ? "pass" : "fail";
+      item.open = problems.length > 0;
+      const title = document.createElement("summary");
+      const mark = Object.assign(document.createElement("b"), { textContent: problems.length === 0 ? "Pass " : "FAIL " });
+      title.append(mark, label);
+      const detail = document.createElement("pre");
+      const found = rows.map((r) => [r.cin, r.name, r.former, r.state, r.date, r.status].filter(Boolean).join(" | "));
+      detail.textContent = [...problems.map((p) => `Problem: ${p}`), message(), ...found].join("\n");
+      item.append(title, detail);
+      main.append(item);
+    }
+
+    // These CINs must come first. In this order, unless anyOrder is set.
+    // total: how many rows there should be altogether.
+    function checkFirst(label, rows, cins, { total: wantTotal, anyOrder = false } = {}) {
+      const first = rows.slice(0, cins.length).map((row) => row.cin);
+      const tidy = (list) => (anyOrder ? [...list].sort() : list).join(", ");
+      const problems = [];
+      if (tidy(first) !== tidy(cins)) problems.push(`expected first: ${cins.join(", ")}`);
+      if (wantTotal !== undefined && rows.length !== wantTotal) problems.push(`expected ${wantTotal} rows, got ${rows.length}`);
+      report(label, problems, rows);
+    }
+
+    // Counts rows by name, for example { "Manthan Logistics Limited": 1 }.
+    function checkNames(label, rows, expected) {
+      const counts = {};
+      for (const { name } of rows) counts[name] = (counts[name] ?? 0) + 1;
+      const problems = [];
+      for (const name of new Set([...Object.keys(expected), ...Object.keys(counts)])) {
+        if (counts[name] !== expected[name]) problems.push(`${name}: expected ${expected[name] ?? 0}, got ${counts[name] ?? 0}`);
+      }
+      report(label, problems, rows);
+    }
+
+    function checkThat(label, rows, statements) {
+      report(label, Object.entries(statements).filter(([, ok]) => !ok).map(([what]) => `not true: ${what}`), rows);
+    }
+
+    // ---- The searches ----
+
+    function run() {
+      const QUILLON = "U91543WB1991PTC100411";
+      let rows;
+
+      section("Spelling mistakes");
+      checkNames("manthan logistcs", search("manthan logistcs"), {
+        "Manthan Logistics Private Limited": 5, "Manthan Logistics Limited": 1, "Manthan Logistics India Private Limited": 1 });
+      checkNames("kaveria trading", search("kaveria trading"), {
+        "Kaveriya Trading Private Limited": 5, "Kaveriya Trading India Private Limited": 1 });
+      checkNames("bluepek software", search("bluepek software"), {
+        "Bluepeak Software Private Limited": 2, "Bluepeak Software India Private Limited": 2 });
+
+      section("Old (former) names");
+      const saysOldName = (row) => /^formerly .+found by this old name$/.test(row?.former ?? "");
+      rows = search("Everline Foods");
+      checkFirst("Everline Foods", rows, [QUILLON], { total: 1 });
+      checkThat("Everline Foods: the row says it was found by its old name", rows, { "old name shown": saysOldName(rows[0]) });
+
+      rows = search("Harbourly Electricals Private Limited");
+      checkFirst("Harbourly Electricals Private Limited: Rajasthan, then Telangana, then Kerala", rows,
+        ["U78609RJ2019PTC145210", "U16488TG1997PTC100685", "U80635KL2019PTC169733"]);
+      checkThat("Harbourly: shows who has the name now and who used to", rows, {
+        "row 1 has the name now": rows[0]?.name === "Harbourly Electricals Private Limited" && !saysOldName(rows[0]),
+        "row 2 says it used to have it": saysOldName(rows[1]),
+        "row 3 says it used to have it": saysOldName(rows[2]) });
+
+      rows = search("Vasundhra Healthcare Private Limited");
+      checkFirst("Vasundhra Healthcare Private Limited: two Kerala companies, then Westbrooke Foods", rows,
+        ["U69439KL2013PTC117536", "U80635KL2019PTC169733", "U42723KL2017PTC114385"]);
+      checkThat("Vasundhra: shows who has the name now and who used to", rows, {
+        "row 1 is Under Liquidation": rows[0]?.status === "Under Liquidation",
+        "row 2 is Active": rows[1]?.status === "Active",
+        "rows 1 and 2 have the name now": rows.slice(0, 2).every((row) => !saysOldName(row)),
+        "row 3 says it used to have it": saysOldName(rows[2]) });
+
+      section("Company number (CIN)");
+      for (const text of [QUILLON, "u91543 wb1991", "100411"]) checkFirst(text, search(text), [QUILLON], { total: 1 });
+
+      section("Name variants");
+      checkFirst("girnar infra pvt ltd: Kerala and Tamil Nadu first", search("girnar infra pvt ltd"),
+        ["U67470KL2012PTC111371", "U18004TN2023PTC141237"], { anyOrder: true });
+      checkFirst("girnar infra india: finds the Delhi (India) company as well", search("girnar infra india"),
+        ["U75355DL2019PLC103562", "U67470KL2012PTC111371", "U18004TN2023PTC141237"], { anyOrder: true, total: 3 });
+      checkNames("bluepeak infra ltd", search("bluepeak infra ltd"), {
+        "Bluepeak Infra India Limited": 1, "Bluepeak Infra India Private Limited": 1, "Bluepeak Infra Private Limited": 1 });
+
+      section("Near-twins (same name, different companies)");
+      const twins = {
+        "Manthan Logistics Private Limited": ["U41667KA1994PTC104110", "U16488TG1997PTC100685",
+          "U98736TG2000PTC157129", "U10578RJ2006PTC147813", "U36240MH2012PTC125756"],
+        "Kaveriya Trading Private Limited": ["U50182KA1985PTC129592", "U36548UP1993PTC155348",
+          "U66002MH2011PTC161650", "U34950MH2019PTC101370", "U80190KA2024PTC165760"],
+      };
+      for (const [name, cins] of Object.entries(twins)) {
+        rows = search(name);
+        checkFirst(`${name}: 5 exact matches, oldest first`, rows, cins);
+        const five = rows.slice(0, 5);
+        checkThat(`${name}: each one can be told apart`, rows, {
+          "all 5 have this exact name": five.length === 5 && five.every((row) => row.name === name),
+          "only 5 have it": rows.filter((row) => row.name === name).length === 5,
+          "every row shows CIN, state, date and status": five.every((row) => row.cin && row.state && row.date && row.status),
+          "no two have the same CIN": new Set(five.map((row) => row.cin)).size === 5,
+          "no two share state, date and status": new Set(five.map((row) => row.state + row.date + row.status)).size === 5 });
+      }
+
+      section("Filters");
+      checkFirst("manthan logistics + Telangana: 2 companies", search("manthan logistics", "Telangana"),
+        ["U16488TG1997PTC100685", "U98736TG2000PTC157129"], { total: 2 });
+      checkFirst("manthan logistics + Amalgamated: 3 companies", search("manthan logistics", "", "Amalgamated"),
+        ["U36240MH2012PTC125756", "U10105KL2018PLC137675", "U42931RJ2008PTC175761"], { anyOrder: true, total: 3 });
+      rows = search("manthan logistics", "Delhi");
+      checkThat("manthan logistics + Delhi: no results, with a hint", rows, {
+        "no rows": rows.length === 0, "offers to remove the filter": message().includes("Remove State: Delhi (7 results)") });
+      rows = search("", "Kerala", "Strike Off");
+      checkThat("Nothing typed + Kerala + Strike Off: 6 companies", rows, {
+        "6 rows": rows.length === 6, "all match the filters": rows.every((row) => row.state === "Kerala" && row.status === "Strike Off") });
+
+      section("Odd input");
+      for (const [label, text] of [["Empty box", ""], ["Only spaces", "     "]]) {
+        rows = search(text);
+        checkThat(`${label}: shows example searches`, rows, {
+          "no rows": rows.length === 0, "3 example links": page.querySelectorAll("#message a").length === 3 });
+      }
+      rows = search("%%%###");
+      checkThat("%%%###: friendly message", rows, { "no rows": rows.length === 0, "says so": message().includes("No company matches") });
+      rows = search("qwertyuiop");
+      checkThat("qwertyuiop: no results, with suggestions", rows, {
+        "no rows": rows.length === 0, "says so": message().includes("No company matches"),
+        "gives suggestions": page.querySelectorAll(".tips li").length > 0 });
+
+      const fits = () => page.documentElement.scrollWidth <= frame.clientWidth;
+      const barHeight = () => page.querySelector(".search-bar").offsetHeight;
+      for (const [label, width] of [["computer", 1440], ["phone", 390]]) {
+        frame.style.width = `${width}px`;
+        search("");
+        const before = barHeight();
+        rows = search("manthanlogistics".repeat(20));
+        checkThat(`320 characters, ${label} width: layout holds`, rows, {
+          "no sideways scrolling": fits(), "search bar stays the same height": barHeight() === before });
+      }
+
+      section("Phone (check on a real phone too)");
+      rows = search("Harbourly Electricals Private Limited");
+      checkThat("Results at phone width", rows, {
+        "no sideways scrolling": fits(),
+        "input text is at least 16px, so iPhones don't zoom in": parseFloat(frame.contentWindow.getComputedStyle(page.querySelector("#search-input")).fontSize) >= 16 });
+
+      frame.style.width = "1440px";
+      search("");
+    }
+
+    // ---- Start once the company list has loaded in the frame ----
+
+    const summary = document.querySelector("#total");
+    const started = Date.now();
+    const timer = setInterval(() => {
+      page = frame.contentDocument;
+      const text = page?.querySelector("#message")?.textContent ?? "Loading";
+      if (text.includes("could not be loaded") || Date.now() - started > 15000) {
+        clearInterval(timer);
+        summary.textContent = "The search page did not load, so nothing was tested.";
+      } else if (!text.includes("Loading")) {
+        clearInterval(timer);
+        try {
+          run();
+          summary.textContent = `${passed} of ${total} passed`;
+        } catch (error) {
+          console.error(error);
+          summary.textContent = `The tests stopped early: ${error.message}`;
+        }
+      }
+    }, 100);
+  </script>
+</body>
+</html>

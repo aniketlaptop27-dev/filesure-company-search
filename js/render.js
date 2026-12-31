@@ -22,6 +22,7 @@ function makeRow({ company, matchedOldName }, words) {
   if (company.oldName) {
     const former = document.createElement("i");
     former.append("formerly ", highlight(company.oldName, matchedOldName ? words : []));
+    if (matchedOldName) former.append(" · found by this old name");
     nameParts.push(former);
   }
 
